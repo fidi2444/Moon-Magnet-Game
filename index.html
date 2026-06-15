@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Moon Magnet</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000;
+    overflow: hidden;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  canvas {
+    display: block;
+    position: fixed;
+    top: 0; left: 0;
+  }
+  #ui {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 18px 24px;
+  }
+  .hud-box {
+    background: rgba(10, 20, 50, 0.75);
+    border: 1px solid rgba(100, 180, 255, 0.3);
+    border-radius: 12px;
+    padding: 8px 18px;
+    color: #fff;
+    backdrop-filter: blur(6px);
+    min-width: 90px;
+    text-align: center;
+  }
+  .hud-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(100, 180, 255, 0.8);
+    margin-bottom: 2px;
+  }
+  .hud-value {
+    font-size: 26px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+  }
+  #timer-bar-wrap {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 4px;
+    background: rgba(255,255,255,0.1);
+    z-index: 10;
+  }
+  #timer-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #4af, #a4f);
+    transition: width 0.1s linear;
+    box-shadow: 0 0 8px #4af;
+  }
+
+  /* Overlay screens */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    background: rgba(0, 5, 20, 0.85);
+    backdrop-filter: blur(8px);
+  }
+  .overlay.hidden { display: none; }
+
+  .game-title {
+    font-size: clamp(36px, 8vw, 72px);
+    font-weight: 900;
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, #4af 0%, #a4f 50%, #f4a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .subtitle {
+    color: rgba(150, 200, 255, 0.7);
+    font-size: 14px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 40px;
+  }
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 40px;
+    max-width: 420px;
+    width: 90%;
+  }
+  .info-card {
+    background: rgba(20, 40, 80, 0.6);
+    border: 1px solid rgba(100, 180, 255, 0.2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    color: #cde;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .info-card .icon { font-size: 18px; margin-bottom: 4px; }
+  .info-card strong { color: #8cf; }
+
+  .btn {
+    background: linear-gradient(135deg, #2255cc, #5522cc);
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    padding: 16px 48px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    pointer-events: all;
+    box-shadow: 0 0 30px rgba(80, 100, 255, 0.5);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .btn:hover { transform: scale(1.05); box-shadow: 0 0 50px rgba(80, 100, 255, 0.8); }
+  .btn:active { transform: scale(0.97); }
+
+  #gameover-title {
+    font-size: clamp(28px, 6vw, 56px);
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  #final-score-label {
+    color: rgba(150, 200, 255, 0.7);
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  #final-score {
+    font-size: clamp(48px, 12vw, 96px);
+    font-weight: 900;
+    background: linear-gradient(135deg, #4af, #a4f);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+  #rank-msg {
+    color: #adf;
+    font-size: 15px;
+    letter-spacing: 2px;
+    margin-bottom: 36px;
+  }
+
+  /* Touch controls */
+  #touch-controls {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 15;
+    display: none;
+  }
+  .dpad {
+    display: grid;
+    grid-template-columns: 56px 56px 56px;
+    grid-template-rows: 56px 56px 56px;
+    gap: 4px;
+  }
+  .dpad-btn {
+    background: rgba(80, 140, 255, 0.25);
+    border: 1px solid rgba(100, 180, 255, 0.4);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(180, 220, 255, 0.8);
+    font-size: 22px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.1s;
+  }
+  .dpad-btn:active, .dpad-btn.pressed {
+    background: rgba(80, 140, 255, 0.55);
+  }
+  .dpad-empty { visibility: hidden; }
+
+  @media (pointer: coarse) {
+    #touch-controls { display: block; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<!-- HUD -->
+<div id="ui">
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-label">Score</div>
+      <div class="hud-value" id="score-display">0</div>
+    </div>
+    <div class="hud-box">
+      <div class="hud-label">Time</div>
+      <div class="hud-value" id="timer-display">60</div>
+    </div>
+  </div>
+</div>
+<div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+
+<!-- Touch D-Pad -->
+<div id="touch-controls">
+  <div class="dpad">
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" id="btn-up">▲</div>
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" id="btn-left">◀</div>
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" id="btn-right">▶</div>
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" id="btn-down">▼</div>
+    <div class="dpad-empty"></div>
+  </div>
+</div>
+
+<!-- Start screen -->
+<div class="overlay" id="start-screen">
+  <div class="game-title">Moon Magnet</div>
+  <div class="subtitle">Collect crystals · Dodge asteroids</div>
+  <div class="info-grid">
+    <div class="info-card">
+      <div class="icon">💠</div>
+      <strong>Crystals</strong><br>Collect for <strong>+1</strong> point each
+    </div>
+    <div class="info-card">
+      <div class="icon">☄️</div>
+      <strong>Asteroids</strong><br>Avoid them — <strong>−3</strong> points
+    </div>
+    <div class="info-card">
+      <div class="icon">⌨️</div>
+      <strong>Controls</strong><br>WASD or Arrow Keys
+    </div>
+    <div class="info-card">
+      <div class="icon">⏱️</div>
+      <strong>60 Seconds</strong><br>Score as high as you can!
+    </div>
+  </div>
+  <button class="btn" id="start-btn">LAUNCH</button>
+</div>
+
+<!-- Game Over screen -->
+<div class="overlay hidden" id="gameover-screen">
+  <div id="gameover-title">Time's Up!</div>
+  <div id="final-score-label">Final Score</div>
+  <div id="final-score">0</div>
+  <div id="rank-msg"></div>
+  <button class="btn" id="replay-btn">Play Again</button>
+</div>
+
+<script>
+// ===================== AUDIO ENGINE =====================
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let actx = null;
+function getACtx() {
+  if (!actx) actx = new AudioCtx();
+  return actx;
+}
+
+function playCollect() {
+  const a = getACtx();
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.connect(g); g.connect(a.destination);
+  o.type = 'sine';
+  o.frequency.setValueAtTime(600, a.currentTime);
+  o.frequency.exponentialRampToValueAtTime(1200, a.currentTime + 0.12);
+  g.gain.setValueAtTime(0.18, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.2);
+  o.start(); o.stop(a.currentTime + 0.2);
+}
+
+function playHit() {
+  const a = getACtx();
+  const buf = a.createBuffer(1, a.sampleRate * 0.3, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+  const src = a.createBufferSource();
+  const g = a.createGain();
+  const filter = a.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 200;
+  src.buffer = buf;
+  src.connect(filter); filter.connect(g); g.connect(a.destination);
+  g.gain.setValueAtTime(0.4, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.3);
+  src.start(); src.stop(a.currentTime + 0.3);
+}
+
+function playTick() {
+  const a = getACtx();
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.connect(g); g.connect(a.destination);
+  o.type = 'triangle';
+  o.frequency.value = 440;
+  g.gain.setValueAtTime(0.08, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.05);
+  o.start(); o.stop(a.currentTime + 0.05);
+}
+
+function playGameOver() {
+  const a = getACtx();
+  [440, 330, 220].forEach((f, i) => {
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.connect(g); g.connect(a.destination);
+    o.type = 'sawtooth';
+    o.frequency.value = f;
+    const t = a.currentTime + i * 0.22;
+    g.gain.setValueAtTime(0.15, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+    o.start(t); o.stop(t + 0.4);
+  });
+}
+
+// ===================== CANVAS SETUP =====================
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, cx, cy;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  cx = W / 2; cy = H / 2;
+}
+resize();
+window.addEventListener('resize', () => { resize(); spawnAsteroids(); });
+
+// ===================== GAME STATE =====================
+let state = 'start'; // 'start' | 'play' | 'over'
+let score = 0;
+let timeLeft = 60;
+let lastTime = 0;
+let timerAcc = 0;
+let flashTimer = 0;
+let shakeX = 0, shakeY = 0, shakeDur = 0;
+
+// ===================== STARS =====================
+const STAR_LAYERS = 3;
+const starCounts = [120, 60, 25];
+const starSpeeds = [0.008, 0.02, 0.045];
+let stars = [];
+
+function initStars() {
+  stars = [];
+  for (let layer = 0; layer < STAR_LAYERS; layer++) {
+    for (let i = 0; i < starCounts[layer]; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: (layer + 1) * 0.6 * (0.5 + Math.random()),
+        speed: starSpeeds[layer],
+        opacity: 0.3 + Math.random() * 0.7,
+        twinkle: Math.random() * Math.PI * 2,
+        twinkleSpeed: 0.01 + Math.random() * 0.04,
+        layer
+      });
+    }
+  }
+}
+initStars();
+
+// ===================== MOON =====================
+const MOON_RADIUS = 70;
+
+// ===================== PLAYER =====================
+const PLAYER_RADIUS = 14;
+const PLAYER_SPEED = 220;
+const PLAYER_FRICTION = 0.88;
+
+let player = {
+  x: 0, y: 0,
+  vx: 0, vy: 0,
+  angle: 0,
+  trail: []
+};
+
+function resetPlayer() {
+  player.x = cx;
+  player.y = cy - 180;
+  player.vx = 60;
+  player.vy = 0;
+  player.angle = Math.PI / 2;
+  player.trail = [];
+}
+
+// ===================== CRYSTALS =====================
+const CRYSTAL_RADIUS = 11;
+let crystals = [];
+
+function randomEdgeSafePos(minDist) {
+  let x, y, dist, attempts = 0;
+  do {
+    const margin = 60;
+    x = margin + Math.random() * (W - margin * 2);
+    y = margin + Math.random() * (H - margin * 2);
+    dist = Math.hypot(x - cx, y - cy);
+    attempts++;
+  } while (dist < MOON_RADIUS + minDist && attempts < 50);
+  return { x, y };
+}
+
+function spawnCrystal() {
+  const pos = randomEdgeSafePos(80);
+  crystals.push({
+    x: pos.x, y: pos.y,
+    hue: 180 + Math.random() * 80,
+    pulse: Math.random() * Math.PI * 2,
+    scale: 0,
+    alive: true
+  });
+}
+
+// ===================== ASTEROIDS =====================
+const ASTEROID_RADIUS = 16;
+let asteroids = [];
+
+function spawnAsteroids() {
+  asteroids = [];
+  const count = Math.min(3 + Math.floor(W / 400), 5);
+  for (let i = 0; i < count; i++) addAsteroid();
+}
+
+function addAsteroid() {
+  const side = Math.floor(Math.random() * 4);
+  let x, y;
+  const spd = 28 + Math.random() * 32;
+  const angle = Math.random() * Math.PI * 2;
+  if (side === 0) { x = -30; y = Math.random() * H; }
+  else if (side === 1) { x = W + 30; y = Math.random() * H; }
+  else if (side === 2) { x = Math.random() * W; y = -30; }
+  else { x = Math.random() * W; y = H + 30; }
+
+  const tx = cx + (Math.random() - 0.5) * W * 0.5;
+  const ty = cy + (Math.random() - 0.5) * H * 0.5;
+  const len = Math.hypot(tx - x, ty - y);
+  asteroids.push({
+    x, y,
+    vx: (tx - x) / len * spd,
+    vy: (ty - y) / len * spd,
+    rot: Math.random() * Math.PI * 2,
+    rotSpeed: (Math.random() - 0.5) * 1.5,
+    r: ASTEROID_RADIUS * (0.8 + Math.random() * 0.6),
+    points: genAsteroidPoints()
+  });
+}
+
+function genAsteroidPoints() {
+  const n = 7 + Math.floor(Math.random() * 4);
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r = 0.7 + Math.random() * 0.45;
+    pts.push({ a, r });
+  }
+  return pts;
+}
+
+// ===================== EXPLOSIONS =====================
+let explosions = [];
+
+function spawnExplosion(x, y) {
+  const count = 20;
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 20 + Math.random() * 120;
+    explosions.push({
+      x, y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      life: 1,
+      decay: 0.8 + Math.random() * 0.7,
+      r: 2 + Math.random() * 4,
+      hue: 0 + Math.random() * 40,
+      type: Math.random() < 0.5 ? 'circle' : 'spark'
+    });
+  }
+  // screen shake
+  shakeX = (Math.random() - 0.5) * 14;
+  shakeY = (Math.random() - 0.5) * 14;
+  shakeDur = 0.25;
+}
+
+// ===================== PARTICLES (crystal collect) =====================
+let collectParticles = [];
+
+function spawnCollectParticle(x, y, hue) {
+  for (let i = 0; i < 10; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 30 + Math.random() * 80;
+    collectParticles.push({
+      x, y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      life: 1,
+      decay: 1.5 + Math.random(),
+      r: 2 + Math.random() * 3,
+      hue
+    });
+  }
+}
+
+// ===================== FLOATING SCORE TEXT =====================
+let floatTexts = [];
+function spawnFloatText(x, y, text, color) {
+  floatTexts.push({ x, y, text, color, life: 1, decay: 1.8 });
+}
+
+// ===================== INPUT =====================
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.key] = true; });
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+function isLeft()  { return keys['ArrowLeft']  || keys['a'] || keys['A']; }
+function isRight() { return keys['ArrowRight'] || keys['d'] || keys['D']; }
+function isUp()    { return keys['ArrowUp']    || keys['w'] || keys['W']; }
+function isDown()  { return keys['ArrowDown']  || keys['s'] || keys['S']; }
+
+// Touch controls
+const touchKeys = { up: false, down: false, left: false, right: false };
+function bindDpad(id, dir) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const press = () => { touchKeys[dir] = true; el.classList.add('pressed'); };
+  const release = () => { touchKeys[dir] = false; el.classList.remove('pressed'); };
+  el.addEventListener('touchstart', e => { e.preventDefault(); press(); }, { passive: false });
+  el.addEventListener('touchend', e => { e.preventDefault(); release(); }, { passive: false });
+  el.addEventListener('mousedown', press);
+  el.addEventListener('mouseup', release);
+  el.addEventListener('mouseleave', release);
+}
+bindDpad('btn-up', 'up');
+bindDpad('btn-down', 'down');
+bindDpad('btn-left', 'left');
+bindDpad('btn-right', 'right');
+
+function anyLeft()  { return isLeft()  || touchKeys.left; }
+function anyRight() { return isRight() || touchKeys.right; }
+function anyUp()    { return isUp()    || touchKeys.up; }
+function anyDown()  { return isDown()  || touchKeys.down; }
+
+// ===================== UI ELEMENTS =====================
+const scoreDisplay = document.getElementById('score-display');
+const timerDisplay = document.getElementById('timer-display');
+const timerBar     = document.getElementById('timer-bar');
+const startScreen  = document.getElementById('start-screen');
+const gameoverScreen = document.getElementById('gameover-screen');
+const finalScore   = document.getElementById('final-score');
+const rankMsg      = document.getElementById('rank-msg');
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('replay-btn').addEventListener('click', startGame);
+
+function startGame() {
+  getACtx(); // unlock audio context on user gesture
+  score = 0;
+  timeLeft = 60;
+  timerAcc = 0;
+  crystals = [];
+  asteroids = [];
+  explosions = [];
+  collectParticles = [];
+  floatTexts = [];
+  flashTimer = 0;
+  resetPlayer();
+  spawnCrystal();
+  spawnCrystal();
+  spawnAsteroids();
+  updateHUD();
+  startScreen.classList.add('hidden');
+  gameoverScreen.classList.add('hidden');
+  state = 'play';
+}
+
+function endGame() {
+  state = 'over';
+  playGameOver();
+  finalScore.textContent = score;
+  let msg = '';
+  if (score >= 30) msg = '🏆 LEGENDARY PILOT!';
+  else if (score >= 20) msg = '⭐ STELLAR PERFORMANCE!';
+  else if (score >= 10) msg = '🚀 GOOD FLYING!';
+  else msg = '🌙 KEEP TRAINING, CADET';
+  rankMsg.textContent = msg;
+  gameoverScreen.classList.remove('hidden');
+}
+
+function updateHUD() {
+  scoreDisplay.textContent = score;
+  timerDisplay.textContent = Math.ceil(timeLeft);
+  timerBar.style.width = (timeLeft / 60 * 100) + '%';
+  // Pulse red when low time
+  if (timeLeft <= 10) {
+    timerBar.style.background = `linear-gradient(90deg, #f44, #f88)`;
+    timerBar.style.boxShadow = '0 0 10px #f44';
+  } else {
+    timerBar.style.background = `linear-gradient(90deg, #4af, #a4f)`;
+    timerBar.style.boxShadow = '0 0 8px #4af';
+  }
+}
+
+// ===================== MOON GLOW CACHE =====================
+let moonCanvas = null;
+function buildMoonCanvas() {
+  moonCanvas = document.createElement('canvas');
+  const r = MOON_RADIUS + 60;
+  moonCanvas.width = moonCanvas.height = r * 2;
+  const mc = moonCanvas.getContext('2d');
+  const mid = r;
+  // glow
+  const grd = mc.createRadialGradient(mid, mid, MOON_RADIUS * 0.5, mid, mid, r);
+  grd.addColorStop(0, 'rgba(200,230,255,0.18)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  mc.fillStyle = grd;
+  mc.fillRect(0, 0, r * 2, r * 2);
+  // moon body
+  const g2 = mc.createRadialGradient(mid - 18, mid - 18, 4, mid, mid, MOON_RADIUS);
+  g2.addColorStop(0, '#e8f0ff');
+  g2.addColorStop(0.4, '#c8d8f0');
+  g2.addColorStop(1, '#8090b0');
+  mc.beginPath();
+  mc.arc(mid, mid, MOON_RADIUS, 0, Math.PI * 2);
+  mc.fillStyle = g2;
+  mc.fill();
+  // craters
+  const craters = [
+    { x: -22, y: -18, r: 9 }, { x: 14, y: 20, r: 7 }, { x: 24, y: -8, r: 5 },
+    { x: -5, y: 28, r: 4 }, { x: -30, y: 12, r: 6 }
+  ];
+  for (const cr of craters) {
+    mc.beginPath();
+    mc.arc(mid + cr.x, mid + cr.y, cr.r, 0, Math.PI * 2);
+    mc.fillStyle = 'rgba(0,0,0,0.12)';
+    mc.fill();
+    mc.strokeStyle = 'rgba(255,255,255,0.08)';
+    mc.lineWidth = 1;
+    mc.stroke();
+  }
+}
+buildMoonCanvas();
+window.addEventListener('resize', buildMoonCanvas);
+
+// ===================== DRAW HELPERS =====================
+function drawMoon() {
+  if (!moonCanvas) return;
+  const r = MOON_RADIUS + 60;
+  ctx.drawImage(moonCanvas, cx - r, cy - r);
+}
+
+function drawCrystal(c, dt) {
+  c.pulse += dt * 3;
+  if (c.scale < 1) c.scale = Math.min(1, c.scale + dt * 4);
+  const s = c.scale;
+  const glow = 0.6 + 0.4 * Math.sin(c.pulse);
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.scale(s, s);
+  // glow
+  const grd = ctx.createRadialGradient(0, 0, 2, 0, 0, CRYSTAL_RADIUS * 2.5);
+  grd.addColorStop(0, `hsla(${c.hue}, 100%, 70%, ${0.6 * glow})`);
+  grd.addColorStop(1, `hsla(${c.hue}, 100%, 60%, 0)`);
+  ctx.beginPath();
+  ctx.arc(0, 0, CRYSTAL_RADIUS * 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = grd;
+  ctx.fill();
+  // crystal shape (octagon)
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+    const r = i % 2 === 0 ? CRYSTAL_RADIUS : CRYSTAL_RADIUS * 0.6;
+    if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = `hsla(${c.hue}, 100%, 65%, 0.9)`;
+  ctx.shadowColor = `hsla(${c.hue}, 100%, 70%, 1)`;
+  ctx.shadowBlur = 16 * glow;
+  ctx.fill();
+  ctx.strokeStyle = `hsla(${c.hue}, 100%, 90%, 0.8)`;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  // inner shine
+  ctx.beginPath();
+  ctx.arc(-3, -3, 4, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(255,255,255,0.5)`;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawAsteroid(a) {
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  ctx.rotate(a.rot);
+  // glow
+  ctx.shadowColor = '#ff4422';
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  const pts = a.points;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const x = Math.cos(p.a) * a.r * p.r;
+    const y = Math.sin(p.a) * a.r * p.r;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, a.r);
+  g.addColorStop(0, '#cc4422');
+  g.addColorStop(1, '#882211');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = '#ff6644';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawPlayer() {
+  const p = player;
+  // trail
+  for (let i = p.trail.length - 1; i >= 0; i--) {
+    const t = p.trail[i];
+    const alpha = (i / p.trail.length) * 0.35;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 4 * (i / p.trail.length), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(80, 200, 255, ${alpha})`;
+    ctx.fill();
+  }
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.angle - Math.PI / 2);
+
+  // engine glow
+  ctx.shadowColor = '#4af';
+  ctx.shadowBlur = 20;
+
+  // ship body
+  ctx.beginPath();
+  ctx.moveTo(0, -PLAYER_RADIUS);
+  ctx.lineTo(PLAYER_RADIUS * 0.6, PLAYER_RADIUS * 0.7);
+  ctx.lineTo(0, PLAYER_RADIUS * 0.3);
+  ctx.lineTo(-PLAYER_RADIUS * 0.6, PLAYER_RADIUS * 0.7);
+  ctx.closePath();
+  const sg = ctx.createLinearGradient(0, -PLAYER_RADIUS, 0, PLAYER_RADIUS);
+  sg.addColorStop(0, '#e0f4ff');
+  sg.addColorStop(1, '#4488cc');
+  ctx.fillStyle = sg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(100, 220, 255, 0.8)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // cockpit
+  ctx.beginPath();
+  ctx.ellipse(0, -4, 4, 6, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(150, 230, 255, 0.6)';
+  ctx.fill();
+
+  // engine flame
+  const speed = Math.hypot(player.vx, player.vy);
+  if (speed > 10) {
+    const flameLen = Math.min(speed / 8, 14);
+    const flicker = 0.8 + Math.random() * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(-4, PLAYER_RADIUS * 0.4);
+    ctx.lineTo(0, PLAYER_RADIUS * 0.4 + flameLen * flicker);
+    ctx.lineTo(4, PLAYER_RADIUS * 0.4);
+    ctx.fillStyle = `rgba(100, 200, 255, 0.8)`;
+    ctx.fill();
+  }
+
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawStars(dt) {
+  for (const s of stars) {
+    s.twinkle += s.twinkleSpeed;
+    const twink = 0.6 + 0.4 * Math.sin(s.twinkle);
+    s.x -= s.speed * player.vx * dt * 0.4;
+    s.y -= s.speed * player.vy * dt * 0.4;
+    if (s.x < -5) s.x = W + 5;
+    if (s.x > W + 5) s.x = -5;
+    if (s.y < -5) s.y = H + 5;
+    if (s.y > H + 5) s.y = -5;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${s.opacity * twink})`;
+    ctx.fill();
+  }
+}
+
+// ===================== UPDATE =====================
+function update(dt) {
+  // timer
+  timerAcc += dt;
+  const prevSec = Math.ceil(timeLeft);
+  timeLeft -= dt;
+  if (Math.ceil(timeLeft) < prevSec && timeLeft > 0) playTick();
+  if (timeLeft <= 0) { timeLeft = 0; updateHUD(); endGame(); return; }
+
+  // screen shake
+  if (shakeDur > 0) {
+    shakeDur -= dt;
+    shakeX *= 0.85;
+    shakeY *= 0.85;
+  } else { shakeX = 0; shakeY = 0; }
+
+  // player movement
+  const p = player;
+  let ax = 0, ay = 0;
+  if (anyLeft())  ax -= PLAYER_SPEED;
+  if (anyRight()) ax += PLAYER_SPEED;
+  if (anyUp())    ay -= PLAYER_SPEED;
+  if (anyDown())  ay += PLAYER_SPEED;
+
+  // normalize diagonal
+  if (ax !== 0 && ay !== 0) { ax *= 0.707; ay *= 0.707; }
+
+  p.vx += ax * dt;
+  p.vy += ay * dt;
+  p.vx *= Math.pow(PLAYER_FRICTION, dt * 60);
+  p.vy *= Math.pow(PLAYER_FRICTION, dt * 60);
+
+  // face direction of movement
+  const spd = Math.hypot(p.vx, p.vy);
+  if (spd > 10) p.angle = Math.atan2(p.vy, p.vx) + Math.PI / 2;
+
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+
+  // wrap around edges
+  if (p.x < -20) p.x = W + 20;
+  if (p.x > W + 20) p.x = -20;
+  if (p.y < -20) p.y = H + 20;
+  if (p.y > H + 20) p.y = -20;
+
+  // moon collision (push away)
+  const moonDist = Math.hypot(p.x - cx, p.y - cy);
+  if (moonDist < MOON_RADIUS + PLAYER_RADIUS - 2) {
+    const ang = Math.atan2(p.y - cy, p.x - cx);
+    const push = MOON_RADIUS + PLAYER_RADIUS;
+    p.x = cx + Math.cos(ang) * push;
+    p.y = cy + Math.sin(ang) * push;
+    const dot = p.vx * Math.cos(ang) + p.vy * Math.sin(ang);
+    if (dot < 0) {
+      p.vx -= dot * Math.cos(ang) * 1.6;
+      p.vy -= dot * Math.sin(ang) * 1.6;
+    }
+  }
+
+  // trail
+  p.trail.push({ x: p.x, y: p.y });
+  if (p.trail.length > 22) p.trail.shift();
+
+  // crystal collision
+  for (let i = crystals.length - 1; i >= 0; i--) {
+    const c = crystals[i];
+    if (!c.alive) continue;
+    if (Math.hypot(p.x - c.x, p.y - c.y) < PLAYER_RADIUS + CRYSTAL_RADIUS) {
+      c.alive = false;
+      score = Math.max(0, score + 1);
+      playCollect();
+      spawnCollectParticle(c.x, c.y, c.hue);
+      spawnFloatText(c.x, c.y - 20, '+1', `hsl(${c.hue}, 100%, 70%)`);
+      crystals.splice(i, 1);
+      spawnCrystal();
+      updateHUD();
+    }
+  }
+
+  // ensure at least 2 crystals
+  while (crystals.length < 2) spawnCrystal();
+
+  // asteroids
+  for (const a of asteroids) {
+    a.x += a.vx * dt;
+    a.y += a.vy * dt;
+    a.rot += a.rotSpeed * dt;
+    // bounce off edges
+    if (a.x < -50 || a.x > W + 50 || a.y < -50 || a.y > H + 50) {
+      a.x = cx + (Math.random() - 0.5) * W * 0.4;
+      a.y = cy + (Math.random() - 0.5) * H * 0.4;
+      const ang2 = Math.random() * Math.PI * 2;
+      const spd2 = 28 + Math.random() * 32;
+      a.vx = Math.cos(ang2) * spd2;
+      a.vy = Math.sin(ang2) * spd2;
+    }
+    // player collision
+    if (Math.hypot(p.x - a.x, p.y - a.y) < PLAYER_RADIUS + a.r - 4) {
+      spawnExplosion(p.x, p.y);
+      playHit();
+      score = Math.max(0, score - 3);
+      spawnFloatText(p.x, p.y - 30, '-3', '#ff5544');
+      flashTimer = 0.25;
+      updateHUD();
+      // bounce player
+      const ang3 = Math.atan2(p.y - a.y, p.x - a.x);
+      p.vx = Math.cos(ang3) * 180;
+      p.vy = Math.sin(ang3) * 180;
+      // reposition asteroid
+      a.x = -100; a.y = -100;
+    }
+  }
+
+  // explosions
+  for (let i = explosions.length - 1; i >= 0; i--) {
+    const e = explosions[i];
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    e.vx *= Math.pow(0.92, dt * 60);
+    e.vy *= Math.pow(0.92, dt * 60);
+    e.life -= e.decay * dt;
+    if (e.life <= 0) explosions.splice(i, 1);
+  }
+
+  // collect particles
+  for (let i = collectParticles.length - 1; i >= 0; i--) {
+    const e = collectParticles[i];
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    e.vx *= Math.pow(0.85, dt * 60);
+    e.vy *= Math.pow(0.85, dt * 60);
+    e.life -= e.decay * dt;
+    if (e.life <= 0) collectParticles.splice(i, 1);
+  }
+
+  // float texts
+  for (let i = floatTexts.length - 1; i >= 0; i--) {
+    const t = floatTexts[i];
+    t.y -= 40 * dt;
+    t.life -= t.decay * dt;
+    if (t.life <= 0) floatTexts.splice(i, 1);
+  }
+
+  if (flashTimer > 0) flashTimer -= dt;
+  updateHUD();
+}
+
+// ===================== RENDER =====================
+function render(dt) {
+  ctx.save();
+  if (shakeDur > 0) ctx.translate(shakeX, shakeY);
+
+  // background
+  const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H));
+  bg.addColorStop(0, '#050a1e');
+  bg.addColorStop(1, '#000510');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // hit flash
+  if (flashTimer > 0) {
+    ctx.fillStyle = `rgba(255, 50, 20, ${flashTimer * 1.2})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  drawStars(dt);
+  drawMoon();
+
+  // draw crystals
+  for (const c of crystals) drawCrystal(c, dt);
+
+  // draw collect particles
+  for (const e of collectParticles) {
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r * e.life, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${e.hue}, 100%, 70%, ${e.life})`;
+    ctx.fill();
+  }
+
+  // draw asteroids
+  for (const a of asteroids) drawAsteroid(a);
+
+  // draw explosion particles
+  for (const e of explosions) {
+    if (e.type === 'spark') {
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      ctx.lineTo(e.x - e.vx * 0.05, e.y - e.vy * 0.05);
+      ctx.strokeStyle = `hsla(${e.hue}, 100%, 65%, ${e.life})`;
+      ctx.lineWidth = e.r * 0.6;
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * e.life, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${e.hue}, 100%, 65%, ${e.life * 0.9})`;
+      ctx.fill();
+    }
+  }
+
+  drawPlayer();
+
+  // float texts
+  for (const t of floatTexts) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, t.life * 1.5);
+    ctx.font = `bold ${22 + (1 - t.life) * 6}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = t.color;
+    ctx.shadowColor = t.color;
+    ctx.shadowBlur = 10;
+    ctx.fillText(t.text, t.x, t.y);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+// ===================== GAME LOOP =====================
+function loop(now) {
+  const dt = Math.min((now - (lastTime || now)) / 1000, 0.05);
+  lastTime = now;
+
+  if (state === 'play') {
+    update(dt);
+    render(dt);
+  } else if (state === 'start' || state === 'over') {
+    // idle background animation
+    ctx.save();
+    const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H));
+    bg.addColorStop(0, '#050a1e');
+    bg.addColorStop(1, '#000510');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    // slow star drift
+    for (const s of stars) {
+      s.twinkle += s.twinkleSpeed;
+      const tw = 0.6 + 0.4 * Math.sin(s.twinkle);
+      s.x -= s.speed * 15 * dt;
+      if (s.x < -5) s.x = W + 5;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${s.opacity * tw})`;
+      ctx.fill();
+    }
+    drawMoon();
+    ctx.restore();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
